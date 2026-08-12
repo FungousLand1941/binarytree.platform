@@ -2,6 +2,8 @@ import "./globals.css";
 import "./curriculum-v2.css";
 import "./handmade.css";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { AppChrome } from "@/components/app-chrome";
 import { PwaRegister } from "@/components/pwa-register";
 import { MotionController } from "@/components/motion-controller";
@@ -55,6 +57,8 @@ export default function RootLayout({ children }) {
         <PwaRegister />
         <MotionController />
         <AppChrome>{children}</AppChrome>
+        <Analytics />
+        <SpeedInsights />
       </body>
       <GoogleAnalytics gaId="G-F17WLS30RW" />
     </html>

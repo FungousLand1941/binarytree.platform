@@ -32,9 +32,11 @@ export async function proxy(request) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
-  const requiredRoles = pathname.startsWith("/studio")
-    ? STUDIO_ROLES
-    : pathname.startsWith("/director")
+  const requiredRoles = pathname.startsWith("/studio/analytics")
+    ? ["admin", "founder"]
+    : pathname.startsWith("/studio")
+      ? STUDIO_ROLES
+      : pathname.startsWith("/director")
       ? DIRECTOR_ROLES
       : null;
 
