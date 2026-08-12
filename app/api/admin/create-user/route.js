@@ -27,9 +27,20 @@ export async function POST(request) {
     email,
     password,
     email_confirm: true,
-    user_metadata: { name, role, hub: hub || "", country: country || "" },
+    user_metadata: { name, hub: hub || "", country: country || "" },
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // The signup trigger always creates the profile with role='student' and
+  // ignores any client-supplied role. Grant the real role here, server-side,
+  // with the service-role key (the only caller the DB trigger permits to
+  // change role).
+  const { error: roleError } = await adminClient
+    .from("profiles")
+    .update({ role, hub: hub || "", country: country || "" })
+    .eq("id", newUser.user.id);
+
+  if (roleError) return NextResponse.json({ error: roleError.message }, { status: 400 });
   return NextResponse.json({ id: newUser.user.id, email, name, role });
 }

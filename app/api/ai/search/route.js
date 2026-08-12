@@ -1,5 +1,6 @@
 import { generateAIText, isAIConfigured, parseAIJson } from "@/lib/ai-provider";
 import { getAllLessons, TRACK_META } from "@/lib/curriculum";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -36,6 +37,9 @@ function localRecommendations(query, lessons) {
 }
 
 export async function POST(request) {
+  const { limited, retryAfterSeconds } = rateLimit(request, { key: "ai:search" });
+  if (limited) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
+
   let body;
   try {
     body = await request.json();

@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS public.progress (
 );
 
 -- ── Trigger: auto-create profile on signup ──────────────────
+-- SECURITY: role is always 'student' here, never taken from client-supplied
+-- raw_user_meta_data. Staff roles are granted afterward via the service-role
+-- client in /api/admin/create-user, which runs with RLS bypassed.
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger AS $$
 BEGIN
@@ -71,7 +74,7 @@ BEGIN
     new.id,
     new.email,
     COALESCE(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
-    COALESCE(new.raw_user_meta_data->>'role', 'student'),
+    'student',
     COALESCE(new.raw_user_meta_data->>'hub', ''),
     COALESCE(new.raw_user_meta_data->>'country', '')
   )
@@ -85,6 +88,27 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
+-- ── Trigger: block self-service role changes ─────────────────
+-- SECURITY: the "own row" RLS policy below lets a user UPDATE their own
+-- profiles row, which — without this guard — includes the role column
+-- (auth.uid() = id stays true no matter what role they set). This trigger
+-- rejects any change to role unless it's made by the service-role key
+-- (i.e. server-side admin code), independent of RLS.
+CREATE OR REPLACE FUNCTION public.prevent_role_self_escalation()
+RETURNS trigger AS $$
+BEGIN
+  IF NEW.role IS DISTINCT FROM OLD.role AND auth.role() <> 'service_role' THEN
+    RAISE EXCEPTION 'role changes must go through an admin API';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS profiles_prevent_role_self_escalation ON public.profiles;
+CREATE TRIGGER profiles_prevent_role_self_escalation
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_role_self_escalation();
+
 -- ── Row Level Security ───────────────────────────────────────
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.courses  ENABLE ROW LEVEL SECURITY;
@@ -93,6 +117,10 @@ ALTER TABLE public.lessons  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.progress ENABLE ROW LEVEL SECURITY;
 
 -- Profiles: own row + staff can read all
+-- Row ownership only (id = auth.uid()); the role column is separately
+-- protected by the profiles_prevent_role_self_escalation trigger above,
+-- since RLS alone can't restrict which columns a user changes on a row
+-- they already own.
 CREATE POLICY "profiles_own_all" ON public.profiles
   FOR ALL USING (auth.uid() = id);
 

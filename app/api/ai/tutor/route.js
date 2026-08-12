@@ -1,4 +1,5 @@
 import { generateAIText, isAIConfigured } from "@/lib/ai-provider";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -13,6 +14,9 @@ function fallbackAnswer(lesson, language) {
 }
 
 export async function POST(request) {
+  const { limited, retryAfterSeconds } = rateLimit(request, { key: "ai:tutor" });
+  if (limited) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
+
   let lesson = {};
   let language = "en";
 

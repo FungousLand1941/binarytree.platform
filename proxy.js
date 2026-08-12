@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 
+// Mirrors the role→portal mapping in app/auth/login/page.js.
+const STUDIO_ROLES = ["designer", "admin", "founder"];
+const DIRECTOR_ROLES = ["director"];
+
 export async function proxy(request) {
   // Skip auth in dev when Supabase env vars aren't configured yet
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -28,12 +32,29 @@ export async function proxy(request) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
+  const requiredRoles = pathname.startsWith("/studio")
+    ? STUDIO_ROLES
+    : pathname.startsWith("/director")
+      ? DIRECTOR_ROLES
+      : null;
 
-  if (!user && (pathname.startsWith("/studio") || pathname.startsWith("/director"))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    url.searchParams.set("from", pathname);
-    return NextResponse.redirect(url);
+  if (requiredRoles) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/login";
+      url.searchParams.set("from", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    // Being logged in isn't enough — confirm the caller actually holds a
+    // staff role before letting them into /studio or /director.
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+    if (!profile || !requiredRoles.includes(profile.role)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
   }
 
   return supabaseResponse;

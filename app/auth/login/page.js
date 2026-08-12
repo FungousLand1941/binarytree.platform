@@ -108,23 +108,6 @@ function LoginForm() {
         <button onClick={tab === "login" ? handleLogin : handleSignup} disabled={loading} style={{ width: "100%", background: loading ? "#93c5fd" : C.blue, color: "#fff", border: "none", borderRadius: 8, padding: "9px 0", fontSize: 12, fontWeight: 500, cursor: loading ? "not-allowed" : "pointer", fontFamily: "inherit" }}>
           {loading ? "Please wait…" : tab === "login" ? "Sign in" : "Create account"}
         </button>
-
-        {portal !== "student" && (
-          <div style={{ marginTop: 14 }}>
-            <div style={{ fontSize: 10, color: C.muted, marginBottom: 6, fontWeight: 500 }}>Demo accounts</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              {(portal === "director"
-                ? [["Founder", "nishan@binarytree.us", "binarytree"], ["Director", "director@binarytree.us", "director123"]]
-                : [["Designer", "aisha@binarytree.us", "python123"], ["Admin", "admin@binarytree.us", "admin123"]]
-              ).map(([l, du, dp]) => (
-                <button key={l} onClick={() => { setEmail(du); setPassword(dp); }} style={{ background: "#f8fafc", border: `0.5px solid ${C.line}`, borderRadius: 8, padding: "6px 8px", textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
-                  <span style={{ color: C.blue, fontSize: 10, fontWeight: 500 }}>{l}</span><br />
-                  <span style={{ color: C.muted, fontSize: 10 }}>{du}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

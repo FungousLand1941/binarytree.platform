@@ -1,5 +1,6 @@
 import { generateAIText, isAIConfigured, parseAIJson } from "@/lib/ai-provider";
 import { getAllLessons, TRACK_META } from "@/lib/curriculum";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -45,6 +46,9 @@ function typingFallback(result) {
 }
 
 export async function POST(request) {
+  const { limited, retryAfterSeconds } = rateLimit(request, { key: "ai:coach" });
+  if (limited) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
+
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "A valid coaching request is required." }, { status: 400 }); }
   const type = body.type === "typing" ? "typing" : body.type === "assessment" ? "assessment" : "";

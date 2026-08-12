@@ -1,4 +1,5 @@
 import { generateAIText, isAIConfigured, parseAIJson } from "@/lib/ai-provider";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -14,6 +15,9 @@ function fallbackDraft(lessonTitle) {
 }
 
 export async function POST(request) {
+  const { limited, retryAfterSeconds } = rateLimit(request, { key: "ai:draft" });
+  if (limited) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
+
   const { lessonTitle, courseTitle, courseCategory } = await request.json();
   if (!lessonTitle) return NextResponse.json({ error: "lessonTitle required" }, { status: 400 });
   if (!isAIConfigured()) return NextResponse.json({ ...fallbackDraft(lessonTitle), offline: true });

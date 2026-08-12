@@ -1,4 +1,5 @@
 import { AIProviderError, generateAIText, isAIConfigured } from "@/lib/ai-provider";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -45,6 +46,9 @@ function looksSolutionLike(feedback) {
   return /\b(add|insert|replace|write|set|declare|import|create)\b.+\b(element|function|class|selector|property|variable|button|loop|condition)\b/i.test(tryLine);
 }
 export async function POST(request) {
+  const { limited, retryAfterSeconds } = rateLimit(request, { key: "ai:code-feedback" });
+  if (limited) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
+
   try {
     const body = await request.json();
     const files = cleanFiles(body?.files);
